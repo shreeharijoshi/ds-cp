@@ -1,99 +1,118 @@
+
 #include "FIFOCache.hpp"
 
-FIFOCache::FIFOCache(int cap) {
-    capacity = cap;
-    hits = 0;
-    misses = 0;
-    evictions = 0;
+#include <iostream>
+#include <stdexcept>
+#include <cstddef>
+
+// Constructor
+FIFOCache::FIFOCache(int cap)
+    : capacity(cap), hits(0), misses(0), evictions(0) {
+
+    if (capacity <= 0) {
+        throw std::invalid_argument(
+            "Cache capacity must be greater than zero."
+        );
+    }
 }
 
+// GET operation
+std::string FIFOCache::get(int key) {
 
-string FIFOCache::get(int key) {
-
-    
     auto it = cache.find(key);
 
-   
     if (it != cache.end()) {
         hits++;
         return it->second.value;
     }
 
-   
     misses++;
-    return "";
+    return "null";
 }
 
+// PUT operation
+void FIFOCache::put(int key, const std::string& value) {
 
-void FIFOCache::put(int key, string &value) {
-
-    
-    if (capacity <= 0) {
-        return;
-    }
-
-    
     auto it = cache.find(key);
 
-    
+    // Update existing value without changing FIFO order
     if (it != cache.end()) {
         it->second.value = value;
         return;
     }
 
-    
-    if (cache.size() >= capacity) {
+    // Remove oldest entry if cache is full
+    if (cache.size() >= static_cast<std::size_t>(capacity)) {
 
         int oldestKey = order.front();
-
         order.pop();
 
         cache.erase(oldestKey);
-
         evictions++;
     }
 
-    
+    // Insert new entry
     order.push(key);
-
-   
     cache.emplace(key, CacheEntry(key, value));
 }
 
-
+// Display cache contents
 void FIFOCache::display() const {
-    cout << "\n--- FIFO Cache Contents ---\n";
 
-   
-    queue<int> temp = order;
+    std::cout << "\n--- FIFO Cache Contents ---\n";
 
-    
+    std::queue<int> temp = order;
+
     if (temp.empty()) {
-        cout << "Cache is empty.\n";
+        std::cout << "Cache is empty.\n";
         return;
     }
 
-    
     while (!temp.empty()) {
+
         int key = temp.front();
 
-        cout << "Key: " << key
-             << " | Value: " << cache.at(key).value << endl;
+        std::cout << "Key: " << key
+                  << " | Value: " << cache.at(key).value
+                  << std::endl;
 
         temp.pop();
     }
 }
 
-
-int FIFOCache::getHits() const {
+// Statistics getters
+long long FIFOCache::getHits() const {
     return hits;
 }
 
-int FIFOCache::getMisses() const {
+long long FIFOCache::getMisses() const {
     return misses;
 }
 
-
-int FIFOCache::getEvictions() const {
+long long FIFOCache::getEvictions() const {
     return evictions;
+}
+
+// Hit rate
+double FIFOCache::getHitRate() const {
+
+    long long totalRequests = hits + misses;
+
+    if (totalRequests == 0) {
+        return 0.0;
+    }
+
+    return static_cast<double>(hits) / totalRequests;
+}
+
+// Miss rate
+double FIFOCache::getMissRate() const {
+
+    long long totalRequests = hits + misses;
+
+    if (totalRequests == 0) {
+        return 0.0;
+    }
+
+    return static_cast<double>(misses) / totalRequests;
 }
