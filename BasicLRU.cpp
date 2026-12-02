@@ -1,4 +1,4 @@
-#include "BasicLRU.h"
+#include "BasicLRU.hpp"
 
 #include <iomanip>
 #include <iostream>
