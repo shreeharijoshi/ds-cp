@@ -1,198 +1,126 @@
-#include "BasicLRU.h"
+#include<iostream>
+#include<vector>
+#include<string>
+#include<chrono>
+#include"LFUcache.cpp"
+#include"FIFOCache.cpp"
+#include"BasicLRU.cpp"
+#include"LRUcache.cpp"
+using namespace std;
 
-#include <iostream>
-#include <sstream>
-#include <stdexcept>
-#include <string>
-#include <type_traits>
+int main(){
+    int n;
+    int key;
+    string val;
+    vector<vector<string>> operations;
+    cout<<"Enter the cache capacity (number of elements the cache can store):";
+    cin>>n;
+    int choice;
+    LFUCache LFU(n);
+    FIFOCache FIFO(n);
+    BasicLRU BLRU(n);
+    OptimizedLRUCache OLRU(n);
+    cout<<"\n===============CACHE SIMULATOR===============\n\n";
+    cout<<"Choose the operation:\n";
+    cout<<"1: GET (fetch details corresponding to a key from the cache)\n";
+    cout<<"2: PUT (make a new cache entry or update the value of an existing entry)\n";
+    cout<<"3: EXIT";
+    cin>>choice;
+    while(choice!=3){
+        switch(choice){
+            case 1: {
+                cout<<"Enter the key to be fetched:";
+                cin>>key;
+                vector<string> get;
+                get.push_back("1");
+                get.push_back(to_string(key));
+                operations.push_back(get);
+                break; 
+            }
 
-bool check(bool condition, const char* message) {
-    std::cout << (condition ? "PASS: " : "FAIL: ") << message << '\n';
-    return condition;
-}
+            case 2: {
+                cout<<"Enter the key and value:";
+                cin>>key>>val;
+                vector<string> put;
+                put.push_back("2");
+                put.push_back(to_string(key));
+                put.push_back(val);
+                operations.push_back(put);
+                break;
+            }
 
-std::string captureDisplay(const BasicLRU& cache) {
-    std::ostringstream output;
-    std::streambuf* previousBuffer = std::cout.rdbuf(output.rdbuf());
-    cache.display();
-    std::cout.rdbuf(previousBuffer);
-    return output.str();
-}
+            case 3:
+            break;
 
-std::string captureStats(const BasicLRU& cache) {
-    std::ostringstream output;
-    std::streambuf* previousBuffer = std::cout.rdbuf(output.rdbuf());
-    const std::ios::fmtflags previousFlags = std::cout.flags();
-    const std::streamsize previousPrecision = std::cout.precision();
-    cache.showStats();
-    std::cout.rdbuf(previousBuffer);
-    std::cout.flags(previousFlags);
-    std::cout.precision(previousPrecision);
-    return output.str();
-}
-
-int main() {
-    bool passed = true;
-
-    passed = check(!std::is_copy_constructible<BasicLRU>::value,
-                   "BasicLRU cannot be copied.") && passed;
-    passed = check(!std::is_copy_assignable<BasicLRU>::value,
-                   "BasicLRU cannot be copy-assigned.") && passed;
-
-    BasicLRU cache(3);
-    std::string one = "one";
-    std::string two = "two";
-    std::string three = "three";
-    std::string four = "four";
-    cache.put(1, one);
-    cache.put(2, two);
-    cache.put(3, three);
-    passed = check(cache.get(1) == "one", "Get returns an existing value.") && passed;
-    cache.put(4, four);
-    cache.display();
-    passed = check(cache.get(2) == "null", "A full cache evicts the LRU entry.") && passed;
-    passed = check(cache.get(4) == "four", "The new entry can be retrieved.") && passed;
-    passed = check(cache.get(3) == "three", "An entry not evicted remains available.") && passed;
-    cache.display();
-    cache.showStats();
-
-    BasicLRU updateTest(2);
-    std::string oldValue = "old";
-    std::string newValue = "new";
-    std::string newestValue = "newest";
-    updateTest.put(5, oldValue);
-    updateTest.put(5, newValue);
-    updateTest.put(5, newestValue);
-    passed = check(updateTest.get(5) == "newest", "Repeated updates replace the value.") && passed;
-    passed = check(captureStats(updateTest) ==
-                       "Total hits: 1\n"
-                       "Total misses: 0\n"
-                       "Total evictions: 0\n"
-                       "Hit rate: 100.00%\n"
-                       "Miss rate: 0.00%\n",
-                   "Updates do not change GET statistics.") && passed;
-
-    BasicLRU recencyTest(2);
-    std::string first = "first";
-    std::string second = "second";
-    std::string third = "third";
-    recencyTest.put(1, first);
-    recencyTest.put(2, second);
-    passed = check(recencyTest.get(1) == "first", "Access succeeds before the eviction test.") && passed;
-    recencyTest.put(3, third);
-    recencyTest.display();
-    passed = check(recencyTest.get(2) == "null", "Access moves an entry to MRU before eviction.") && passed;
-
-    BasicLRU oneEntry(1);
-    std::string seven = "seven";
-    std::string eight = "eight";
-    std::string updatedEight = "updated eight";
-    oneEntry.put(7, seven);
-    passed = check(oneEntry.get(7) == "seven", "Capacity one stores an entry.") && passed;
-    oneEntry.put(8, eight);
-    passed = check(oneEntry.get(7) == "null", "Capacity one evicts its old entry.") && passed;
-    oneEntry.put(8, updatedEight);
-    passed = check(oneEntry.get(8) == "updated eight", "Capacity one supports updates.") && passed;
-    oneEntry.display();
-
-    BasicLRU emptyTest(2);
-    passed = check(emptyTest.get(99) == "null", "An empty cache reports a miss.") && passed;
-    emptyTest.display();
-    emptyTest.showStats();
-
-    BasicLRU orderTest(3);
-    std::string orderOne = "one";
-    std::string orderTwo = "two";
-    std::string orderThree = "three";
-    std::string orderFour = "four";
-    orderTest.put(1, orderOne);
-    orderTest.put(2, orderTwo);
-    orderTest.put(3, orderThree);
-    passed = check(captureDisplay(orderTest) ==
-                       "Cache (MRU -> LRU): [3: three] -> [2: two] -> [1: one]\n",
-                   "Insertion sets the MRU and LRU order.") && passed;
-    passed = check(orderTest.get(3) == "three",
-                   "Getting the head entry succeeds.") && passed;
-    passed = check(captureDisplay(orderTest) ==
-                       "Cache (MRU -> LRU): [3: three] -> [2: two] -> [1: one]\n",
-                   "Getting the head keeps it at MRU.") && passed;
-    passed = check(orderTest.get(2) == "two",
-                   "Getting a middle entry succeeds.") && passed;
-    passed = check(captureDisplay(orderTest) ==
-                       "Cache (MRU -> LRU): [2: two] -> [3: three] -> [1: one]\n",
-                   "Getting a middle entry moves it to MRU.") && passed;
-    passed = check(orderTest.get(1) == "one",
-                   "Getting the tail entry succeeds.") && passed;
-    passed = check(captureDisplay(orderTest) ==
-                       "Cache (MRU -> LRU): [1: one] -> [2: two] -> [3: three]\n",
-                   "Getting the tail moves it to MRU.") && passed;
-    orderTest.put(4, orderFour);
-    passed = check(captureDisplay(orderTest) ==
-                       "Cache (MRU -> LRU): [4: four] -> [1: one] -> [2: two]\n",
-                   "A full cache inserts at MRU and evicts LRU.") && passed;
-    passed = check(orderTest.get(3) == "null",
-                   "The least-recently-used entry was evicted.") && passed;
-    passed = check(captureStats(orderTest) ==
-                       "Total hits: 3\n"
-                       "Total misses: 1\n"
-                       "Total evictions: 1\n"
-                       "Hit rate: 75.00%\n"
-                       "Miss rate: 25.00%\n",
-                   "Statistics match the cache operations.") && passed;
-
-    BasicLRU noGetsTest(2);
-    passed = check(captureStats(noGetsTest) ==
-                       "Total hits: 0\n"
-                       "Total misses: 0\n"
-                       "Total evictions: 0\n"
-                       "Hit rate: 0.00%\n"
-                       "Miss rate: 0.00%\n",
-                   "Statistics handle zero GET operations.") && passed;
-
-    BasicLRU repeatedEvictionTest(2);
-    std::string five = "five";
-    std::string six = "six";
-    std::string nine = "nine";
-    std::string ten = "ten";
-    repeatedEvictionTest.put(5, five);
-    repeatedEvictionTest.put(6, six);
-    repeatedEvictionTest.put(9, nine);
-    repeatedEvictionTest.put(10, ten);
-    passed = check(captureDisplay(repeatedEvictionTest) ==
-                       "Cache (MRU -> LRU): [10: ten] -> [9: nine]\n",
-                   "Repeated insertions keep the newest entries in order.") && passed;
-    passed = check(repeatedEvictionTest.get(5) == "null",
-                   "The first old entry was evicted.") && passed;
-    passed = check(repeatedEvictionTest.get(6) == "null",
-                   "The second old entry was evicted.") && passed;
-    passed = check(repeatedEvictionTest.get(9) == "nine",
-                   "The first new entry remains available.") && passed;
-    passed = check(repeatedEvictionTest.get(10) == "ten",
-                   "The newest entry remains available.") && passed;
-    passed = check(captureStats(repeatedEvictionTest) ==
-                       "Total hits: 2\n"
-                       "Total misses: 2\n"
-                       "Total evictions: 2\n"
-                       "Hit rate: 50.00%\n"
-                       "Miss rate: 50.00%\n",
-                   "Repeated-eviction statistics are correct.") && passed;
-
-    try {
-        BasicLRU invalid(0);
-        (void)invalid;
-        passed = check(false, "Zero capacity must be rejected.") && passed;
-    } catch (const std::invalid_argument&) {
-        passed = check(true, "Zero capacity is rejected.") && passed;
+            default:
+            cout<<"Enter valid number!!!\n\n";
+        }
     }
 
-    try {
-        BasicLRU invalid(-1);
-        (void)invalid;
-        passed = check(false, "Negative capacity is rejected.") && passed;
-    } catch (const std::invalid_argument&) {
-        passed = check(true, "Negative capacity is rejected.") && passed;
+    auto fifo_start = chrono::steady_clock::now();
+    for(auto op : operations){
+        if(op[0] == "1"){
+            FIFO.get(stoi(op[1]));
+        }
+        else{
+            FIFO.put(stoi(op[1]), op[2]);
+        }
     }
+    auto fifo_end = chrono::steady_clock::now();
 
-    std::cout << (passed ? "All tests passed.\n" : "Some tests failed.\n");
-    return passed ? 0 : 1;
+    auto blru_start = chrono::steady_clock::now();
+    for(auto op : operations){
+        if(op[0] == "1"){
+            BLRU.get(stoi(op[1]));
+        }
+        else{
+            BLRU.put(stoi(op[1]), op[2]);
+        }
+    }
+    auto blru_end = chrono::steady_clock::now();
+
+    auto lfu_start = chrono::steady_clock::now();
+    for(auto op : operations){
+        if(op[0] == "1"){
+            LFU.get(stoi(op[1]));
+        }
+        else{
+            LFU.put(stoi(op[1]), op[2]);
+        }
+    }
+    auto lfu_end = chrono::steady_clock::now();
+
+    auto olru_start = chrono::steady_clock::now();
+    for(auto op : operations){
+        if(op[0] == "1"){
+            OLRU.get(stoi(op[1]));
+        }
+        else{
+            OLRU.put(stoi(op[1]), op[2]);
+        }
+    }
+    auto olru_end = chrono::steady_clock::now();
+
+    cout<<"\n===============PERFORMANCE RESULTS===============\n\n";
+    cout<<"FIFO Cache:\n";
+    FIFO.display();
+    auto duration = chrono::duration_cast<std::chrono::milliseconds>(fifo_end - fifo_start);
+    cout<<"Total time taken: "<<duration.count()<<"\n\n";
+
+    cout<<"LFU Cache:\n";
+    LFU.display();
+    duration = chrono::duration_cast<std::chrono::milliseconds>(lfu_end - lfu_start);
+    cout<<"Total time taken: "<<duration.count()<<"\n\n";
+
+    /*
+    cout<<"Basic LRU Cache:\n";
+    BLRU.display();
+    duration = chrono::duration_cast<std::chrono::milliseconds>(blru_end - blru_start);
+    cout<<"Total time taken: "<<duration.count()<<"\n\n";
+
+    cout<<"Optimised LRU Cache:\n";
+    OLRU.display();
+    duration = chrono::duration_cast<std::chrono::milliseconds>(olru_end - olru_start);
+    cout<<"Total time taken: "<<duration.count()<<"\n\n";
+    */
 }
