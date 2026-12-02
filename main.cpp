@@ -11,7 +11,7 @@ bool check(bool condition, const char* message) {
     return condition;
 }
 
-std::string captureDisplay(const BasicLRU& cache) {
+std::string captureDisplay(const BasicLRUCache& cache) {
     std::ostringstream output;
     std::streambuf* previousBuffer = std::cout.rdbuf(output.rdbuf());
     cache.display();
@@ -19,7 +19,7 @@ std::string captureDisplay(const BasicLRU& cache) {
     return output.str();
 }
 
-std::string captureStats(const BasicLRU& cache) {
+std::string captureStats(const BasicLRUCache& cache) {
     std::ostringstream output;
     std::streambuf* previousBuffer = std::cout.rdbuf(output.rdbuf());
     const std::ios::fmtflags previousFlags = std::cout.flags();
@@ -34,12 +34,16 @@ std::string captureStats(const BasicLRU& cache) {
 int main() {
     bool passed = true;
 
-    passed = check(!std::is_copy_constructible<BasicLRU>::value,
-                   "BasicLRU cannot be copied.") && passed;
-    passed = check(!std::is_copy_assignable<BasicLRU>::value,
-                   "BasicLRU cannot be copy-assigned.") && passed;
+    passed = check(!std::is_copy_constructible<BasicLRUCache>::value,
+                   "BasicLRUCache cannot be copied.") && passed;
+    passed = check(!std::is_copy_assignable<BasicLRUCache>::value,
+                   "BasicLRUCache cannot be copy-assigned.") && passed;
 
-    BasicLRU cache(3);
+    using PutSignature = void (BasicLRUCache::*)(int, const std::string&);
+    passed = check(std::is_same<decltype(&BasicLRUCache::put), PutSignature>::value,
+                   "PUT accepts a const string reference.") && passed;
+
+    BasicLRUCache cache(3);
     std::string one = "one";
     std::string two = "two";
     std::string three = "three";
@@ -56,7 +60,7 @@ int main() {
     cache.display();
     cache.showStats();
 
-    BasicLRU updateTest(2);
+    BasicLRUCache updateTest(2);
     std::string oldValue = "old";
     std::string newValue = "new";
     std::string newestValue = "newest";
@@ -68,11 +72,32 @@ int main() {
                        "Total hits: 1\n"
                        "Total misses: 0\n"
                        "Total evictions: 0\n"
-                       "Hit rate: 100.00%\n"
-                       "Miss rate: 0.00%\n",
+                       "Hit rate: 1.00\n"
+                       "Miss rate: 0.00\n",
                    "Updates do not change GET statistics.") && passed;
 
-    BasicLRU recencyTest(2);
+    BasicLRUCache updateRecencyTest(2);
+    std::string recencyOne = "one";
+    std::string recencyTwo = "two";
+    std::string recencyOneUpdated = "one updated";
+    std::string recencyThree = "three";
+    updateRecencyTest.put(1, recencyOne);
+    updateRecencyTest.put(2, recencyTwo);
+    updateRecencyTest.put(1, recencyOneUpdated);
+    passed = check(captureDisplay(updateRecencyTest) ==
+                       "Cache (MRU -> LRU): [2: two] -> [1: one updated]\n",
+                   "Updating a value preserves recency.") && passed;
+    passed = check(updateRecencyTest.getHits() == 0 &&
+                       updateRecencyTest.getMisses() == 0 &&
+                       updateRecencyTest.getEvictions() == 0,
+                   "PUT updates do not change request or eviction counters.") && passed;
+    updateRecencyTest.put(3, recencyThree);
+    passed = check(updateRecencyTest.get(1) == "null",
+                   "An updated LRU entry remains the next eviction.") && passed;
+    passed = check(updateRecencyTest.get(2) == "two",
+                   "The non-updated entry remains in the cache.") && passed;
+
+    BasicLRUCache recencyTest(2);
     std::string first = "first";
     std::string second = "second";
     std::string third = "third";
@@ -83,7 +108,7 @@ int main() {
     recencyTest.display();
     passed = check(recencyTest.get(2) == "null", "Access moves an entry to MRU before eviction.") && passed;
 
-    BasicLRU oneEntry(1);
+    BasicLRUCache oneEntry(1);
     std::string seven = "seven";
     std::string eight = "eight";
     std::string updatedEight = "updated eight";
@@ -95,12 +120,12 @@ int main() {
     passed = check(oneEntry.get(8) == "updated eight", "Capacity one supports updates.") && passed;
     oneEntry.display();
 
-    BasicLRU emptyTest(2);
+    BasicLRUCache emptyTest(2);
     passed = check(emptyTest.get(99) == "null", "An empty cache reports a miss.") && passed;
     emptyTest.display();
     emptyTest.showStats();
 
-    BasicLRU orderTest(3);
+    BasicLRUCache orderTest(3);
     std::string orderOne = "one";
     std::string orderTwo = "two";
     std::string orderThree = "three";
@@ -136,20 +161,35 @@ int main() {
                        "Total hits: 3\n"
                        "Total misses: 1\n"
                        "Total evictions: 1\n"
-                       "Hit rate: 75.00%\n"
-                       "Miss rate: 25.00%\n",
+                       "Hit rate: 0.75\n"
+                       "Miss rate: 0.25\n",
                    "Statistics match the cache operations.") && passed;
 
-    BasicLRU noGetsTest(2);
+    passed = check(orderTest.getHits() == 3 &&
+                       orderTest.getMisses() == 1 &&
+                       orderTest.getEvictions() == 1,
+                   "Statistics getters return the correct counts.") && passed;
+    passed = check(orderTest.getHitRate() == 0.75 &&
+                       orderTest.getMissRate() == 0.25,
+                   "Statistics getters return ratios from zero to one.") && passed;
+
+    BasicLRUCache noGetsTest(2);
+    passed = check(noGetsTest.getHits() == 0 &&
+                       noGetsTest.getMisses() == 0 &&
+                       noGetsTest.getEvictions() == 0,
+                   "Empty-cache statistics start at zero.") && passed;
+    passed = check(noGetsTest.getHitRate() == 0.0 &&
+                       noGetsTest.getMissRate() == 0.0,
+                   "Rates are zero when there are no GET requests.") && passed;
     passed = check(captureStats(noGetsTest) ==
                        "Total hits: 0\n"
                        "Total misses: 0\n"
                        "Total evictions: 0\n"
-                       "Hit rate: 0.00%\n"
-                       "Miss rate: 0.00%\n",
+                       "Hit rate: 0.00\n"
+                       "Miss rate: 0.00\n",
                    "Statistics handle zero GET operations.") && passed;
 
-    BasicLRU repeatedEvictionTest(2);
+    BasicLRUCache repeatedEvictionTest(2);
     std::string five = "five";
     std::string six = "six";
     std::string nine = "nine";
@@ -173,12 +213,16 @@ int main() {
                        "Total hits: 2\n"
                        "Total misses: 2\n"
                        "Total evictions: 2\n"
-                       "Hit rate: 50.00%\n"
-                       "Miss rate: 50.00%\n",
+                       "Hit rate: 0.50\n"
+                       "Miss rate: 0.50\n",
                    "Repeated-eviction statistics are correct.") && passed;
+    passed = check(repeatedEvictionTest.getHits() == 2 &&
+                       repeatedEvictionTest.getMisses() == 2 &&
+                       repeatedEvictionTest.getEvictions() == 2,
+                   "Repeated operations update all statistics getters.") && passed;
 
     try {
-        BasicLRU invalid(0);
+        BasicLRUCache invalid(0);
         (void)invalid;
         passed = check(false, "Zero capacity must be rejected.") && passed;
     } catch (const std::invalid_argument&) {
@@ -186,7 +230,7 @@ int main() {
     }
 
     try {
-        BasicLRU invalid(-1);
+        BasicLRUCache invalid(-1);
         (void)invalid;
         passed = check(false, "Negative capacity is rejected.") && passed;
     } catch (const std::invalid_argument&) {

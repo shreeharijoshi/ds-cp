@@ -5,14 +5,14 @@
 
 #include <string>
 
-class BasicLRU {
+class BasicLRUCache {
 private:
     CacheEntry* head;
     CacheEntry* tail;
     int capacity;
-    int hits;
-    int misses;
-    int evictions;
+    long long hits;
+    long long misses;
+    long long evictions;
     int size;
 
     CacheEntry* search(int key);
@@ -21,16 +21,22 @@ private:
     void evictLRU();
 
 public:
-    explicit BasicLRU(int capacity);
-    ~BasicLRU();
+    explicit BasicLRUCache(int capacity);
+    ~BasicLRUCache();
 
-    BasicLRU(const BasicLRU&) = delete;
-    BasicLRU& operator=(const BasicLRU&) = delete;
+    BasicLRUCache(const BasicLRUCache&) = delete;
+    BasicLRUCache& operator=(const BasicLRUCache&) = delete;
 
     std::string get(int key);
-    void put(int key, std::string& value);
+    void put(int key, const std::string& value);
     void display() const;
     void showStats() const;
+
+    long long getHits() const;
+    long long getMisses() const;
+    long long getEvictions() const;
+    double getHitRate() const;
+    double getMissRate() const;
 };
 
 #endif
