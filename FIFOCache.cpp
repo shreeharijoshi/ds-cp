@@ -56,28 +56,13 @@ void FIFOCache::put(int key, const std::string& value) {
     cache.emplace(key, CacheEntry(key, value));
 }
 
-// Display cache contents
+// Display cache stats
 void FIFOCache::display() const {
-
-    std::cout << "\n--- FIFO Cache Contents ---\n";
-
-    std::queue<int> temp = order;
-
-    if (temp.empty()) {
-        std::cout << "Cache is empty.\n";
-        return;
-    }
-
-    while (!temp.empty()) {
-
-        int key = temp.front();
-
-        std::cout << "Key: " << key
-                  << " | Value: " << cache.at(key).value
-                  << std::endl;
-
-        temp.pop();
-    }
+    cout<<"Number of hits: "<<getHits()<<"\n";
+    cout<<"Number of misses: "<<getMisses()<<"\n";
+    cout<<"Number of evictions: "<<getEvictions()<<"\n";
+    cout<<"Hit rate: "<<getHitRate()<<"\n";
+    cout<<"Miss rate: "<<getMissRate()<<"\n";
 }
 
 // Statistics getters

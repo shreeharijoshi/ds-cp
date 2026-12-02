@@ -104,30 +104,11 @@ void LFUCache::put(int k, const string &v){
 }
 
 void LFUCache::display() const {
-    cout << "\n--- LFU Cache Contents ---\n";
-
-    if (keyMap.empty()) {
-        cout << "Cache is empty.\n";
-        return;
-    }
-
-    for (const auto &entry : freqMap) {
-        cout << "Frequency: " << entry.first << "\n";
-
-        CacheEntry *c = entry.second.head;
-
-        while (c != nullptr) {
-            cout << "[Key: " << c->key
-                 << ", Value: " << c->value
-                 << "] ";
-
-            c = c->next;
-        }
-
-        cout << "\n";
-    }
-
-    cout << "Minimum frequency: " << minFreq << "\n";
+    cout<<"Number of hits: "<<getHits()<<"\n";
+    cout<<"Number of misses: "<<getMisses()<<"\n";
+    cout<<"Number of evictions: "<<getEvictions()<<"\n";
+    cout<<"Hit rate: "<<getHitRate()<<"\n";
+    cout<<"Miss rate: "<<getMissRate()<<"\n";
 }
 
 long long LFUCache::getHits() const {
