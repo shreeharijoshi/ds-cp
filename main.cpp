@@ -5,7 +5,7 @@
 #include"LFUcache.cpp"
 #include"FIFOCache.cpp"
 #include"BasicLRU.cpp"
-#include"LRUcache.cpp"
+#include"OptimizedLRUCache.hpp"
 using namespace std;
 
 int main(){

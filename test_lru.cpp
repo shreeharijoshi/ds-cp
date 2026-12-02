@@ -3,15 +3,16 @@
 #include<random>
 #include<set>
 #include<sstream>
+#include<stdexcept>
 #include<string>
 #include<vector>
-#include"LRUcache.cpp"
+#include"OptimizedLRUCache.hpp"
 using namespace std;
 
 string captureCache(OptimizedLRUCache &cache){
     ostringstream output;
     streambuf *original = cout.rdbuf(output.rdbuf());
-    cache.displayCache();
+    cache.display();
     cout.rdbuf(original);
     return output.str();
 }
@@ -35,6 +36,21 @@ vector<int> cacheKeys(OptimizedLRUCache &cache){
     return keys;
 }
 
+bool rejectsCapacity(int capacity){
+    try{
+        OptimizedLRUCache cache(capacity);
+    }
+    catch(const invalid_argument&){
+        return true;
+    }
+    return false;
+}
+
+void testInvalidCapacity(){
+    assert(rejectsCapacity(0));
+    assert(rejectsCapacity(-1));
+}
+
 void testEmptyCache(){
     OptimizedLRUCache cache(3);
     assert(cache.getHitRate() == 0.0);
@@ -47,20 +63,51 @@ void testEmptyCache(){
     assert(cache.getMissRate() == 1.0);
 }
 
+void testStatistics(){
+    OptimizedLRUCache cache(2);
+    cache.put(1, "one");
+    cache.put(1, "updated");
+    cache.put(2, "two");
+
+    assert(cache.getHits() == 0);
+    assert(cache.getMisses() == 0);
+    assert(cache.getEvictions() == 0);
+
+    assert(cache.get(1) == "updated");
+    assert(cache.get(99) == "null");
+    assert(cache.getHits() == 1);
+    assert(cache.getMisses() == 1);
+    assert(cache.getHitRate() == 0.5);
+    assert(cache.getMissRate() == 0.5);
+
+    cache.put(3, "three");
+    assert(cache.getHits() == 1);
+    assert(cache.getMisses() == 1);
+    assert(cache.getEvictions() == 1);
+    assert(cache.getHitRate() >= 0.0 && cache.getHitRate() <= 1.0);
+    assert(cache.getMissRate() >= 0.0 && cache.getMissRate() <= 1.0);
+}
+
 void testEvictionOrder(){
     OptimizedLRUCache cache(3);
-    string one = "one", two = "two", three = "three", four = "four";
-    cache.put(1, one);
-    cache.put(2, two);
-    cache.put(3, three);
-    assert(cache.get(1) == "one");
-    cache.put(4, four);
+    cache.put(1, "A");
+    cache.put(2, "B");
+    cache.put(3, "C");
+    assert((cacheKeys(cache) == vector<int>{3, 2, 1}));
 
+    assert(cache.get(1) == "A");
+    assert((cacheKeys(cache) == vector<int>{1, 3, 2}));
+
+    cache.put(4, "D");
     assert(cache.getEvictions() == 1);
     assert((cacheKeys(cache) == vector<int>{4, 1, 3}));
     assert(cache.get(2) == "null");
     assert((cacheKeys(cache) == vector<int>{4, 1, 3}));
-    assert(cache.get(1) == "one");
+    assert(cache.getHits() == 1);
+    assert(cache.getMisses() == 1);
+    assert(cache.getEvictions() == 1);
+    assert(cache.getHitRate() == 0.5);
+    assert(cache.getMissRate() == 0.5);
 }
 
 void testUpdateAtCapacity(){
@@ -72,14 +119,30 @@ void testUpdateAtCapacity(){
     cache.put(1, replacement);
 
     assert(cache.getEvictions() == 0);
-    assert((cacheKeys(cache) == vector<int>{1, 3, 2}));
+    assert((cacheKeys(cache) == vector<int>{3, 2, 1}));
     assert(captureCache(cache).find("The value of the entry is: updated") != string::npos);
 
     string four = "four";
     cache.put(4, four);
     assert(cache.getEvictions() == 1);
-    assert((cacheKeys(cache) == vector<int>{4, 1, 3}));
-    assert(cache.get(2) == "null");
+    assert((cacheKeys(cache) == vector<int>{4, 3, 2}));
+    assert(cache.get(1) == "null");
+}
+
+void testCapacityOne(){
+    OptimizedLRUCache cache(1);
+    cache.put(1, "one");
+    cache.put(1, "updated");
+
+    assert((cacheKeys(cache) == vector<int>{1}));
+    assert(cache.getEvictions() == 0);
+    assert(captureCache(cache).find("The value of the entry is: updated") != string::npos);
+
+    cache.put(2, "two");
+    assert((cacheKeys(cache) == vector<int>{2}));
+    assert(cache.getEvictions() == 1);
+    assert(cache.get(1) == "null");
+    assert(cache.get(2) == "two");
 }
 
 void testRandomStress(){
@@ -107,9 +170,12 @@ void testRandomStress(){
 }
 
 int main(){
+    testInvalidCapacity();
     testEmptyCache();
+    testStatistics();
     testEvictionOrder();
     testUpdateAtCapacity();
+    testCapacityOne();
     testRandomStress();
     cout << "All OptimizedLRUCache tests passed.\n";
     return 0;
