@@ -1,124 +1,300 @@
-#include<iostream>
-#include<vector>
-#include<string>
-#include<chrono>
-#include"LFUcache.cpp"
-#include"FIFOCache.cpp"
-#include"BasicLRU.cpp"
-#include"OptimizedLRUCache.hpp"
+
+#include <iostream>
+#include <vector>
+#include <string>
+#include <chrono>
+#include <iomanip>
+#include <stdexcept>
+
+#include "LFUcache.hpp"
+#include "FIFOCache.hpp"
+#include "BasicLRU.hpp"
+#include "OptimizedLRUCache.hpp"
+#include "WorkloadGenerator.hpp"
+
 using namespace std;
 
-int main(){
-    int n;
-    int key;
-    string val;
-    vector<vector<string>> operations;
-    cout<<"Enter the cache capacity (number of elements the cache can store):";
-    cin>>n;
+// Common benchmarking function
+template <typename Cache>
+double benchmark(
+    Cache& cache,
+    const Workload& operations) {
+
+    auto start = chrono::steady_clock::now();
+
+    for (const auto& op : operations) {
+
+        if (op.type == OperationType::GET) {
+            cache.get(op.key);
+        }
+        else {
+            cache.put(op.key, op.value);
+        }
+    }
+
+    auto end = chrono::steady_clock::now();
+
+    chrono::duration<double, milli> duration =
+        end - start;
+
+    return duration.count();
+}
+
+// Common result display function
+template <typename Cache>
+void displayResults(
+    const string& name,
+    const Cache& cache,
+    double executionTime) {
+
+    cout << "\n" << name << " Cache:\n\n";
+
+    cache.display();
+
+    cout << "Total time taken: "
+         << executionTime << " ms\n";
+}
+
+// Manual workload generation
+Workload manualWorkload() {
+
+    Workload operations;
+
     int choice;
-    LFUCache LFU(n);
-    FIFOCache FIFO(n);
-    BasicLRUCache BLRU(n);
-    OptimizedLRUCache OLRU(n);
-    cout<<"\n===============CACHE SIMULATOR===============\n\n";
-    cout<<"Choose the operation:\n";
-    cout<<"1: GET (fetch details corresponding to a key from the cache)\n";
-    cout<<"2: PUT (make a new cache entry or update the value of an existing entry)\n";
-    cout<<"3: EXIT";
-    cin>>choice;
-    while(choice!=3){
-        switch(choice){
-            case 1: {
-                cout<<"Enter the key to be fetched:";
-                cin>>key;
-                vector<string> get;
-                get.push_back("1");
-                get.push_back(to_string(key));
-                operations.push_back(get);
-                break; 
+    int key;
+    string value;
+
+    while (true) {
+
+        cout << "\nChoose the operation:\n";
+        cout << "1. GET\n";
+        cout << "2. PUT\n";
+        cout << "3. Finish entering operations\n";
+
+        if (!(cin >> choice)) {
+            throw runtime_error("Invalid input.");
+        }
+
+        if (choice == 1) {
+
+            cout << "Enter the key: ";
+
+            if (!(cin >> key)) {
+                throw runtime_error("Invalid key.");
             }
 
-            case 2: {
-                cout<<"Enter the key and value:";
-                cin>>key>>val;
-                vector<string> put;
-                put.push_back("2");
-                put.push_back(to_string(key));
-                put.push_back(val);
-                operations.push_back(put);
-                break;
+            operations.push_back({
+                OperationType::GET,
+                key,
+                ""
+            });
+        }
+        else if (choice == 2) {
+
+            cout << "Enter the key and value: ";
+
+            if (!(cin >> key >> value)) {
+                throw runtime_error("Invalid entry.");
             }
 
-            case 3:
+            operations.push_back({
+                OperationType::PUT,
+                key,
+                value
+            });
+        }
+        else if (choice == 3) {
+
             break;
+        }
+        else {
 
-            default:
-            cout<<"Enter valid number!!!\n\n";
+            cout << "Invalid choice!\n";
         }
     }
 
-    auto fifo_start = chrono::steady_clock::now();
-    for(auto op : operations){
-        if(op[0] == "1"){
-            FIFO.get(stoi(op[1]));
+    return operations;
+}
+
+int main() {
+
+    try {
+
+        int capacity;
+        int count;
+        int choice;
+
+        cout << "\n";
+        cout << "========== CACHE SIMULATOR ==========\n";
+
+        cout << "Enter cache capacity: ";
+
+        if (!(cin >> capacity) || capacity <= 0) {
+            throw invalid_argument(
+                "Invalid cache capacity."
+            );
         }
-        else{
-            FIFO.put(stoi(op[1]), op[2]);
+
+        cout << "\nSelect workload type:\n\n";
+
+        cout << "1. Manual input\n";
+        cout << "2. Sequential workload\n";
+        cout << "3. Repeated access workload\n";
+        cout << "4. Locality of reference workload\n";
+        cout << "5. Frequency-skewed workload\n";
+        cout << "6. Random workload\n";
+
+        cout << "\nEnter your choice: ";
+
+        if (!(cin >> choice) ||
+            choice < 1 || choice > 6) {
+
+            throw invalid_argument(
+                "Invalid workload choice."
+            );
         }
+
+        Workload operations;
+
+        WorkloadGenerator generator(42);
+
+        string workloadName;
+
+        if (choice == 1) {
+
+            operations = manualWorkload();
+
+            workloadName = "Manual";
+        }
+        else {
+
+            cout << "Enter number of generated operations: ";
+
+            if (!(cin >> count) || count <= 0) {
+
+                throw invalid_argument(
+                    "Invalid operation count."
+                );
+            }
+
+            switch (choice) {
+
+                case 2:
+                    operations =
+                        generator.sequential(
+                            capacity, count
+                        );
+
+                    workloadName = "Sequential";
+                    break;
+
+                case 3:
+                    operations =
+                        generator.repeatedAccess(
+                            capacity, count
+                        );
+
+                    workloadName = "Repeated Access";
+                    break;
+
+                case 4:
+                    operations =
+                        generator.localityOfReference(
+                            capacity, count
+                        );
+
+                    workloadName = "Locality of Reference";
+                    break;
+
+                case 5:
+                    operations =
+                        generator.frequencySkewed(
+                            capacity, count
+                        );
+
+                    workloadName = "Frequency-Skewed";
+                    break;
+
+                case 6:
+                    operations =
+                        generator.randomAccess(
+                            capacity, count
+                        );
+
+                    workloadName = "Random";
+                    break;
+            }
+        }
+
+        // Create fresh cache instances
+        FIFOCache FIFO(capacity);
+
+        BasicLRUCache BLRU(capacity);
+
+        OptimizedLRUCache OLRU(capacity);
+
+        LFUCache LFU(capacity);
+
+        // Execute the same workload on every cache
+        double fifoTime = benchmark(FIFO, operations);
+
+        double blruTime = benchmark(BLRU, operations);
+
+        double olruTime = benchmark(OLRU, operations);
+
+        double lfuTime = benchmark(LFU, operations);
+
+        // Count workload operations
+        long long getCount = 0;
+        long long putCount = 0;
+
+        for (const auto& op : operations) {
+
+            if (op.type == OperationType::GET) {
+                getCount++;
+            }
+            else {
+                putCount++;
+            }
+        }
+
+        cout << "\n";
+        cout << "========== WORKLOAD DETAILS ==========\n";
+
+        cout << "Workload: " << workloadName << "\n";
+
+        cout << "Cache capacity: "
+             << capacity << "\n";
+
+        cout << "Total operations: "
+             << operations.size() << "\n";
+
+        cout << "GET operations: "
+             << getCount << "\n";
+
+        cout << "PUT operations: "
+             << putCount << "\n";
+
+        cout << "\n";
+        cout << "========== PERFORMANCE RESULTS ==========\n";
+
+        cout << fixed << setprecision(6);
+
+        displayResults("FIFO", FIFO, fifoTime);
+
+        displayResults("LFU", LFU, lfuTime);
+
+        displayResults("Basic LRU", BLRU, blruTime);
+
+        displayResults("Optimized LRU", OLRU, olruTime);
+
     }
-    auto fifo_end = chrono::steady_clock::now();
+    catch (const exception& e) {
 
-    auto blru_start = chrono::steady_clock::now();
-    for(auto op : operations){
-        if(op[0] == "1"){
-            BLRU.get(stoi(op[1]));
-        }
-        else{
-            BLRU.put(stoi(op[1]), op[2]);
-        }
+        cerr << "Error: " << e.what() << "\n";
+
+        return 1;
     }
-    auto blru_end = chrono::steady_clock::now();
 
-    auto lfu_start = chrono::steady_clock::now();
-    for(auto op : operations){
-        if(op[0] == "1"){
-            LFU.get(stoi(op[1]));
-        }
-        else{
-            LFU.put(stoi(op[1]), op[2]);
-        }
-    }
-    auto lfu_end = chrono::steady_clock::now();
-
-    auto olru_start = chrono::steady_clock::now();
-    for(auto op : operations){
-        if(op[0] == "1"){
-            OLRU.get(stoi(op[1]));
-        }
-        else{
-            OLRU.put(stoi(op[1]), op[2]);
-        }
-    }
-    auto olru_end = chrono::steady_clock::now();
-
-    cout<<"\n===============PERFORMANCE RESULTS===============\n\n";
-    cout<<"FIFO Cache:\n";
-    FIFO.display();
-    auto duration = chrono::duration_cast<std::chrono::milliseconds>(fifo_end - fifo_start);
-    cout<<"Total time taken: "<<duration.count()<<"\n\n";
-
-    cout<<"LFU Cache:\n";
-    LFU.display();
-    duration = chrono::duration_cast<std::chrono::milliseconds>(lfu_end - lfu_start);
-    cout<<"Total time taken: "<<duration.count()<<"\n\n";
-
-    cout<<"Basic LRU Cache:\n";
-    BLRU.display();
-    duration = chrono::duration_cast<std::chrono::milliseconds>(blru_end - blru_start);
-    cout<<"Total time taken: "<<duration.count()<<"\n\n";
-
-    cout<<"Optimised LRU Cache:\n";
-    OLRU.display();
-    duration = chrono::duration_cast<std::chrono::milliseconds>(olru_end - olru_start);
-    cout<<"Total time taken: "<<duration.count()<<"\n\n";
+    return 0;
 }
