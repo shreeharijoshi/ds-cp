@@ -106,11 +106,11 @@ void OptimizedLRUCache::put(int key, const std::string& value) {
 }
 
 void OptimizedLRUCache::display() const {
-    CacheEntry* entry = head->next;
-    while (entry != tail) {
-        entry->display();
-        entry = entry->next;
-    }
+    cout<<"Number of hits: "<<getHits()<<"\n";
+    cout<<"Number of misses: "<<getMisses()<<"\n";
+    cout<<"Number of evictions: "<<getEvictions()<<"\n";
+    cout<<"Hit rate: "<<getHitRate()<<"\n";
+    cout<<"Miss rate: "<<getMissRate()<<"\n";
 }
 
 long long OptimizedLRUCache::getHits() const {
