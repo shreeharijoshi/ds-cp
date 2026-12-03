@@ -18,7 +18,7 @@ int main(){
     int choice;
     LFUCache LFU(n);
     FIFOCache FIFO(n);
-    BasicLRU BLRU(n);
+    BasicLRUCache BLRU(n);
     OptimizedLRUCache OLRU(n);
     cout<<"\n===============CACHE SIMULATOR===============\n\n";
     cout<<"Choose the operation:\n";
@@ -112,7 +112,6 @@ int main(){
     duration = chrono::duration_cast<std::chrono::milliseconds>(lfu_end - lfu_start);
     cout<<"Total time taken: "<<duration.count()<<"\n\n";
 
-    /*
     cout<<"Basic LRU Cache:\n";
     BLRU.display();
     duration = chrono::duration_cast<std::chrono::milliseconds>(blru_end - blru_start);
@@ -122,5 +121,4 @@ int main(){
     OLRU.display();
     duration = chrono::duration_cast<std::chrono::milliseconds>(olru_end - olru_start);
     cout<<"Total time taken: "<<duration.count()<<"\n\n";
-    */
 }
