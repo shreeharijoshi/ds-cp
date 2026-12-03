@@ -112,21 +112,11 @@ void BasicLRUCache::put(
 }
 
 void BasicLRUCache::display() const {
-    std::cout << "Cache (MRU -> LRU):";
-    CacheEntry* current = head;
-    if (current == nullptr) {
-        std::cout << " empty\n";
-        return;
-    }
-
-    while (current != nullptr) {
-        std::cout << " [" << current->key << ": " << current->value << "]";
-        current = current->next;
-        if (current != nullptr) {
-            std::cout << " ->";
-        }
-    }
-    std::cout << '\n';
+    cout<<"Number of hits: "<<getHits()<<"\n";
+    cout<<"Number of misses: "<<getMisses()<<"\n";
+    cout<<"Number of evictions: "<<getEvictions()<<"\n";
+    cout<<"Hit rate: "<<getHitRate()<<"\n";
+    cout<<"Miss rate: "<<getMissRate()<<"\n";
 }
 
 long long BasicLRUCache::getHits() const {
