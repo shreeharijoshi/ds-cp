@@ -1,10 +1,8 @@
 #include "BasicLRU.hpp"
-
-#include <iomanip>
 #include <iostream>
 #include <stdexcept>
 
-BasicLRU::BasicLRU(int capacity)
+BasicLRUCache::BasicLRUCache(int capacity)
     : head(nullptr), tail(nullptr), capacity(capacity), hits(0),
       misses(0), evictions(0), size(0) {
     if (capacity <= 0) {
@@ -12,7 +10,7 @@ BasicLRU::BasicLRU(int capacity)
     }
 }
 
-BasicLRU::~BasicLRU() {
+BasicLRUCache::~BasicLRUCache() {
     CacheEntry* current = head;
     while (current != nullptr) {
         CacheEntry* next = current->next;
@@ -21,7 +19,7 @@ BasicLRU::~BasicLRU() {
     }
 }
 
-CacheEntry* BasicLRU::search(int key) {
+CacheEntry* BasicLRUCache::search(int key) {
     CacheEntry* current = head;
     while (current != nullptr) {
         if (current->key == key) {
@@ -32,7 +30,7 @@ CacheEntry* BasicLRU::search(int key) {
     return nullptr;
 }
 
-void BasicLRU::insertFront(CacheEntry* entry) {
+void BasicLRUCache::insertFront(CacheEntry* entry) {
     if (entry == nullptr) {
         return;
     }
@@ -48,7 +46,7 @@ void BasicLRU::insertFront(CacheEntry* entry) {
     ++size;
 }
 
-void BasicLRU::moveToFront(CacheEntry* entry) {
+void BasicLRUCache::moveToFront(CacheEntry* entry) {
     if (entry == nullptr || entry == head) {
         return;
     }
@@ -67,7 +65,7 @@ void BasicLRU::moveToFront(CacheEntry* entry) {
     head = entry;
 }
 
-void BasicLRU::evictLRU() {
+void BasicLRUCache::evictLRU() {
     if (tail == nullptr) {
         return;
     }
@@ -84,7 +82,7 @@ void BasicLRU::evictLRU() {
     ++evictions;
 }
 
-std::string BasicLRU::get(int key) {
+std::string BasicLRUCache::get(int key) {
     CacheEntry* entry = search(key);
     if (entry == nullptr) {
         ++misses;
@@ -96,21 +94,24 @@ std::string BasicLRU::get(int key) {
     return entry->value;
 }
 
-void BasicLRU::put(int key, std::string& value) {
+void BasicLRUCache::put(
+    int key, const std::string& value) {
+
     CacheEntry* entry = search(key);
+
     if (entry != nullptr) {
         entry->value = value;
-        moveToFront(entry);
         return;
     }
 
-    if (size == capacity) {
+    if (size >= capacity) {
         evictLRU();
     }
+
     insertFront(new CacheEntry(key, value));
 }
 
-void BasicLRU::display() const {
+void BasicLRUCache::display() const {
     std::cout << "Cache (MRU -> LRU):";
     CacheEntry* current = head;
     if (current == nullptr) {
@@ -128,19 +129,32 @@ void BasicLRU::display() const {
     std::cout << '\n';
 }
 
-void BasicLRU::showStats() const {
-    const int accesses = hits + misses;
-    const double hitRate = accesses == 0
-        ? 0.0
-        : static_cast<double>(hits) / accesses * 100.0;
-    const double missRate = accesses == 0
-        ? 0.0
-        : static_cast<double>(misses) / accesses * 100.0;
+long long BasicLRUCache::getHits() const {
+    return hits;
+}
 
-    std::cout << "Total hits: " << hits << '\n'
-              << "Total misses: " << misses << '\n'
-              << "Total evictions: " << evictions << '\n'
-              << std::fixed << std::setprecision(2)
-              << "Hit rate: " << hitRate << "%\n"
-              << "Miss rate: " << missRate << "%\n";
+long long BasicLRUCache::getMisses() const {
+    return misses;
+}
+
+long long BasicLRUCache::getEvictions() const {
+    return evictions;
+}
+
+double BasicLRUCache::getHitRate() const {
+    if (hits + misses == 0) {
+        return 0.0;
+    }
+
+    return static_cast<double>(hits) /
+           (hits + misses);
+}
+
+double BasicLRUCache::getMissRate() const {
+    if (hits + misses == 0) {
+        return 0.0;
+    }
+
+    return static_cast<double>(misses) /
+           (hits + misses);
 }
